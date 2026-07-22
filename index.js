@@ -81,67 +81,68 @@ client.once('ready', async () => {
 });
 
 client.on('interactionCreate', async (interaction) => {
-    const guild = interaction.guild;
-    if (!guild) return;
+    try {
+        const guild = interaction.guild;
+        if (!guild) return;
 
-    const adminRole = guild.roles.cache.find(r => r.name.toLowerCase() === CONFIG.ADMIN_ROLE_NAME.toLowerCase());
-    const headAdminRole = guild.roles.cache.find(r => r.name.toLowerCase() === CONFIG.HEAD_ADMIN_ROLE_NAME.toLowerCase());
+        const adminRole = guild.roles.cache.find(r => r.name.toLowerCase() === CONFIG.ADMIN_ROLE_NAME.toLowerCase());
+        const headAdminRole = guild.roles.cache.find(r => r.name.toLowerCase() === CONFIG.HEAD_ADMIN_ROLE_NAME.toLowerCase());
 
-    // 1. FORMULAR ÖFFNEN (5 FRAGEN)
-    if (interaction.isButton() && interaction.customId === 'btn_open_team_reg') {
-        const modal = new ModalBuilder().setCustomId('modal_team_reg').setTitle('🏆 Team registrieren');
-        modal.addComponents(
-            new ActionRowBuilder().addComponents(
-                new TextInputBuilder().setCustomId('team_name').setLabel('Teamname').setStyle(TextInputStyle.Short).setRequired(true)
-            ),
-            new ActionRowBuilder().addComponents(
-                new TextInputBuilder().setCustomId('managers').setLabel('Manager & Co-Manager Discord').setPlaceholder('z.B. @Manager (Co: @CoManager)').setStyle(TextInputStyle.Short).setRequired(true)
-            ),
-            new ActionRowBuilder().addComponents(
-                new TextInputBuilder().setCustomId('players_platform').setLabel('Anzahl Spieler & Plattform').setPlaceholder('z.B. 11 Spieler, PS5 / Crossplay').setStyle(TextInputStyle.Short).setRequired(true)
-            ),
-            new ActionRowBuilder().addComponents(
-                new TextInputBuilder().setCustomId('prev_league').setLabel('Schon mal in einer Liga gespielt?').setPlaceholder('z.B. Ja, in Liga X / Nein, neu').setStyle(TextInputStyle.Short).setRequired(true)
-            ),
-            new ActionRowBuilder().addComponents(
-                new TextInputBuilder().setCustomId('web_discord').setLabel('Alle auf Web reg. & Discord Server?').setPlaceholder('Antworte mit JA oder NEIN').setStyle(TextInputStyle.Short).setRequired(true)
-            )
-        );
-        return interaction.showModal(modal);
-    }
+        // 1. FORMULAR ÖFFNEN (5 FRAGEN)
+        if (interaction.isButton() && interaction.customId === 'btn_open_team_reg') {
+            const modal = new ModalBuilder().setCustomId('modal_team_reg').setTitle('🏆 Team registrieren');
+           
+            modal.addComponents(
+                new ActionRowBuilder().addComponents(
+                    new TextInputBuilder().setCustomId('team_name').setLabel('Teamname').setStyle(TextInputStyle.Short).setRequired(true)
+                ),
+                new ActionRowBuilder().addComponents(
+                    new TextInputBuilder().setCustomId('managers').setLabel('Manager & Co-Manager Discord').setPlaceholder('z.B. @Manager (Co: @CoManager)').setStyle(TextInputStyle.Short).setRequired(true)
+                ),
+                new ActionRowBuilder().addComponents(
+                    new TextInputBuilder().setCustomId('players_platform').setLabel('Anzahl Spieler & Plattform').setPlaceholder('z.B. 11 Spieler, PS5 / Crossplay').setStyle(TextInputStyle.Short).setRequired(true)
+                ),
+                new ActionRowBuilder().addComponents(
+                    new TextInputBuilder().setCustomId('prev_league').setLabel('Schon mal in einer Liga gespielt?').setPlaceholder('z.B. Ja, in Liga X / Nein, neu').setStyle(TextInputStyle.Short).setRequired(true)
+                ),
+                new ActionRowBuilder().addComponents(
+                    new TextInputBuilder().setCustomId('web_discord').setLabel('Alle auf Web reg. & Discord Server?').setPlaceholder('Antworte mit JA oder NEIN').setStyle(TextInputStyle.Short).setRequired(true)
+                )
+            );
+            return await interaction.showModal(modal);
+        }
 
-    // 2. FORMULAR ABSCHICKEN & IMMER AN ADMINS SENDEN
-    if (interaction.isModalSubmit() && interaction.customId === 'modal_team_reg') {
-        await interaction.deferReply({ ephemeral: true });
+        // 2. FORMULAR ABSCHICKEN & IMMER AN ADMINS SENDEN
+        if (interaction.isModalSubmit() && interaction.customId === 'modal_team_reg') {
+            await interaction.deferReply({ ephemeral: true });
 
-        const member = interaction.member;
-        const teamName = interaction.fields.getTextInputValue('team_name');
-        const managers = interaction.fields.getTextInputValue('managers');
-        const playersPlatform = interaction.fields.getTextInputValue('players_platform');
-        const prevLeague = interaction.fields.getTextInputValue('prev_league');
-        const webDiscordRaw = interaction.fields.getTextInputValue('web_discord');
+            const member = interaction.member;
+            const teamName = interaction.fields.getTextInputValue('team_name');
+            const managers = interaction.fields.getTextInputValue('managers');
+            const playersPlatform = interaction.fields.getTextInputValue('players_platform');
+            const prevLeague = interaction.fields.getTextInputValue('prev_league');
+            const webDiscordRaw = interaction.fields.getTextInputValue('web_discord');
 
-        // Prüfungen für Hinweise
-        const playerMatch = playersPlatform.match(/\d+/);
-        const playerCount = playerMatch ? parseInt(playerMatch[0]) : 0;
-        const hasMinPlayers = playerCount >= 7;
-        const isWebDiscordJa = (webDiscordRaw.toLowerCase().includes('ja') || webDiscordRaw.toLowerCase().includes('yes') || webDiscordRaw.toLowerCase().includes('j'));
+            // Prüfungen für Hinweise
+            const playerMatch = playersPlatform.match(/\d+/);
+            const playerCount = playerMatch ? parseInt(playerMatch[0]) : 0;
+            const hasMinPlayers = playerCount >= 7;
+            const isWebDiscordJa = (webDiscordRaw.toLowerCase().includes('ja') || webDiscordRaw.toLowerCase().includes('yes') || webDiscordRaw.toLowerCase().includes('j'));
 
-        const fields = [
-            { name: 'Teamname', value: teamName, inline: true },
-            { name: 'Manager & Co-Manager', value: managers, inline: true },
-            { name: 'Kader & Plattform', value: playersPlatform, inline: true },
-            { name: 'Bisherige Liga-Erfahrung', value: prevLeague, inline: true },
-            { name: 'Web & Discord Registrierung', value: webDiscordRaw, inline: true }
-        ];
+            const fields = [
+                { name: 'Teamname', value: teamName, inline: true },
+                { name: 'Manager & Co-Manager', value: managers, inline: true },
+                { name: 'Kader & Plattform', value: playersPlatform, inline: true },
+                { name: 'Bisherige Liga-Erfahrung', value: prevLeague, inline: true },
+                { name: 'Web & Discord Registrierung', value: webDiscordRaw, inline: true }
+            ];
 
-        let warningText = '';
-        if (!hasMinPlayers) warningText += `• Mindestens 7 Spieler benötigt (Erkannt: ${playerCount})\n`;
-        if (!isWebDiscordJa) warningText += `• Nicht alle Spieler auf Website/Discord registriert\n`;
+            let warningText = '';
+            if (!hasMinPlayers) warningText += `• Mindestens 7 Spieler benötigt (Erkannt: ${playerCount})\n`;
+            if (!isWebDiscordJa) warningText += `• Nicht alle Spieler auf Website/Discord registriert\n`;
 
-        const botResponse = `### 🏆 VGPL Germany Registration Bot\n**Anmeldung erfolgreich übermittelt!**\n\nDeine Daten wurden direkt an die Ligaleitung weitergeleitet.\n\nEin Administrator wird sich in Kürze hier in diesem Ticket bei dir melden!`;
+            const botResponse = `### 🏆 VGPL Germany Registration Bot\n**Anmeldung erfolgreich übermittelt!**\n\nDeine Daten wurden direkt an die Ligaleitung weitergeleitet.\n\nEin Administrator wird sich in Kürze hier in diesem Ticket bei dir melden!`;
 
-        try {
             // Channel Berechtigungen
             const permissionOverwrites = [
                 { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
@@ -246,86 +247,84 @@ client.on('interactionCreate', async (interaction) => {
                 content: `Dein Bewerbungsticket wurde erstellt: ${ticketChannel}`,
                 ephemeral: true
             });
-
-        } catch (error) {
-            console.error('Fehler beim Erstellen des Registrierungs-Kanals:', error);
-            await interaction.editReply({
-                content: 'Fehler beim Erstellen deines Tickets. Bitte informiere einen Admin.',
-                ephemeral: true
-            });
         }
-    }
 
-    // 3. ADMIN-BUTTONS
-    if (interaction.isButton() && ['reg_akzeptieren', 'reg_bearbeitung', 'reg_ablehnen'].includes(interaction.customId)) {
-        await interaction.deferUpdate();
+        // 3. ADMIN-BUTTONS
+        if (interaction.isButton() && ['reg_akzeptieren', 'reg_bearbeitung', 'reg_ablehnen'].includes(interaction.customId)) {
+            await interaction.deferUpdate();
 
-        const teamNameField = interaction.message.embeds[0].fields.find(f => f.name === 'Teamname');
-        const teamName = teamNameField ? teamNameField.value : 'Unbekannt';
+            const teamNameField = interaction.message.embeds[0].fields.find(f => f.name === 'Teamname');
+            const teamName = teamNameField ? teamNameField.value : 'Unbekannt';
 
-        let ticketChannel = null;
-        let originalData = null;
+            let ticketChannel = null;
+            let originalData = null;
 
-        for (const [chId, data] of activeRegistrations.entries()) {
-            if (data.teamName === teamName) {
-                originalData = data;
-                ticketChannel = guild.channels.cache.get(chId);
-                break;
+            for (const [chId, data] of activeRegistrations.entries()) {
+                if (data.teamName === teamName) {
+                    originalData = data;
+                    ticketChannel = guild.channels.cache.get(chId);
+                    break;
+                }
             }
-        }
 
-        let statusText = '';
-        let embedColor = '#000000';
-        let actionMessage = '';
+            let statusText = '';
+            let embedColor = '#000000';
+            let actionMessage = '';
 
-        if (interaction.customId === 'reg_akzeptieren') {
-            statusText = `✅ **AKZEPTIERT** von ${interaction.user.username}`;
-            embedColor = '#00FF00';
-            actionMessage = `🎉 **Herzlichen Glückwunsch!** Deine Team-Registrierung für **${teamName}** wurde von der Ligaleitung **akzeptiert**. Ein Administrator wird sich in Kürze mit dir in Verbindung setzen!`;
-        } else if (interaction.customId === 'reg_bearbeitung') {
-            statusText = `⏳ **IN BEARBEITUNG** von ${interaction.user.username}`;
-            embedColor = '#FFA500';
-            actionMessage = `⏳ Deine Team-Registrierung für **${teamName}** ist nun **in Bearbeitung**. Wir prüfen deine Angaben und melden uns hier in Kürze.`;
-        } else if (interaction.customId === 'reg_ablehnen') {
-            statusText = `❌ **ABGELEHNT** von ${interaction.user.username}`;
-            embedColor = '#FF0000';
-            actionMessage = `❌ Deine Team-Registrierung für **${teamName}** wurde leider **abgelehnt**. Bitte wende dich an einen Admin für nähere Informationen.`;
-        }
+            if (interaction.customId === 'reg_akzeptieren') {
+                statusText = `✅ **AKZEPTIERT** von ${interaction.user.username}`;
+                embedColor = '#00FF00';
+                actionMessage = `🎉 **Herzlichen Glückwunsch!** Deine Team-Registrierung für **${teamName}** wurde von der Ligaleitung **akzeptiert**. Ein Administrator wird sich in Kürze mit dir in Verbindung setzen!`;
+            } else if (interaction.customId === 'reg_bearbeitung') {
+                statusText = `⏳ **IN BEARBEITUNG** von ${interaction.user.username}`;
+                embedColor = '#FFA500';
+                actionMessage = `⏳ Deine Team-Registrierung für **${teamName}** ist nun **in Bearbeitung**. Wir prüfen deine Angaben und melden uns hier in Kürze.`;
+            } else if (interaction.customId === 'reg_ablehnen') {
+                statusText = `❌ **ABGELEHNT** von ${interaction.user.username}`;
+                embedColor = '#FF0000';
+                actionMessage = `❌ Deine Team-Registrierung für **${teamName}** wurde leider **abgelehnt**. Bitte wende dich an einen Admin für nähere Informationen.`;
+            }
 
-        const oldEmbed = interaction.message.embeds[0];
-        const updatedEmbed = EmbedBuilder.from(oldEmbed)
-            .setColor(embedColor)
-            .setTitle(`🏆 Team-Registrierung: ${statusText}`);
-
-        await interaction.message.edit({
-            content: `Bewerbung aktualisiert: ${statusText}`,
-            embeds: [updatedEmbed],
-            components: []
-        });
-
-        if (ticketChannel && originalData) {
-            const decisionEmbed = new EmbedBuilder()
-                .setTitle('📢 Statusänderung deiner Bewerbung')
-                .setDescription(actionMessage)
+            const oldEmbed = interaction.message.embeds[0];
+            const updatedEmbed = EmbedBuilder.from(oldEmbed)
                 .setColor(embedColor)
-                .setTimestamp();
+                .setTitle(`🏆 Team-Registrierung: ${statusText}`);
 
-            const managerMember = await guild.members.fetch(originalData.memberId).catch(() => null);
-            await ticketChannel.send({ content: `${managerMember || ''}`, embeds: [decisionEmbed] });
-        }
-    }
+            await interaction.message.edit({
+                content: `Bewerbung aktualisiert: ${statusText}`,
+                embeds: [updatedEmbed],
+                components: []
+            });
 
-    // 4. TICKET SCHLIESSEN
-    if (interaction.isButton() && interaction.customId === 'close_ticket') {
-        await interaction.reply({ content: '🔒 Dieses Ticket wird in 5 Sekunden gelöscht...' });
-        setTimeout(async () => {
-            try {
-                await interaction.channel.delete();
-                activeRegistrations.delete(interaction.channel.id);
-            } catch (err) {
-                console.error(err);
+            if (ticketChannel && originalData) {
+                const decisionEmbed = new EmbedBuilder()
+                    .setTitle('📢 Statusänderung deiner Bewerbung')
+                    .setDescription(actionMessage)
+                    .setColor(embedColor)
+                    .setTimestamp();
+
+                const managerMember = await guild.members.fetch(originalData.memberId).catch(() => null);
+                await ticketChannel.send({ content: `${managerMember || ''}`, embeds: [decisionEmbed] });
             }
-        }, 5000);
+        }
+
+        // 4. TICKET SCHLIESSEN
+        if (interaction.isButton() && interaction.customId === 'close_ticket') {
+            await interaction.reply({ content: '🔒 Dieses Ticket wird in 5 Sekunden gelöscht...' });
+            setTimeout(async () => {
+                try {
+                    await interaction.channel.delete();
+                    activeRegistrations.delete(interaction.channel.id);
+                } catch (err) {
+                    console.error(err);
+                }
+            }, 5000);
+        }
+    } catch (err) {
+        console.error("Fehler bei der Interaktion:", err);
+        if (!interaction.replied && !interaction.deferred) {
+            await interaction.reply({ content: '⚠️ Ein Fehler ist aufgetreten. Bitte versuche es erneut.', ephemeral: true }).catch(() => {});
+        }
     }
 });
 
@@ -339,6 +338,6 @@ if (!CONFIG.TOKEN) {
         })
         .catch((err) => {
             console.error("🔥 DISCORD LOGIN ABGELEHNT!");
-            console.error("Ursache:", err.message);
+            console.error("Ursause:", err.message);
         });
 }
