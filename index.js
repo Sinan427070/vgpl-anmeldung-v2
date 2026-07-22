@@ -35,7 +35,7 @@ const CONFIG = {
 
 const activeRegistrations = new Map();
 
-// Express Server für Render Port
+// Express / HTTP Webserver für Render
 const http = require('http');
 const port = process.env.PORT || 10000;
 http.createServer((req, res) => {
@@ -87,18 +87,30 @@ client.on('interactionCreate', async (interaction) => {
     const adminRole = guild.roles.cache.find(r => r.name.toLowerCase() === CONFIG.ADMIN_ROLE_NAME.toLowerCase());
     const headAdminRole = guild.roles.cache.find(r => r.name.toLowerCase() === CONFIG.HEAD_ADMIN_ROLE_NAME.toLowerCase());
 
+    // 1. FORMULAR ÖFFNEN (5 FRAGEN)
     if (interaction.isButton() && interaction.customId === 'btn_open_team_reg') {
         const modal = new ModalBuilder().setCustomId('modal_team_reg').setTitle('🏆 Team registrieren');
         modal.addComponents(
-            new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('team_name').setLabel('Teamname').setStyle(TextInputStyle.Short).setRequired(true)),
-            new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('managers').setLabel('Manager & Co-Manager Discord').setPlaceholder('z.B. @Manager (Co: @CoManager)').setStyle(TextInputStyle.Short).setRequired(true)),
-            new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('players_platform').setLabel('Anzahl Spieler & Plattform').setPlaceholder('z.B. 11 Spieler, PS5 / Crossplay').setStyle(TextInputStyle.Short).setRequired(true)),
-            new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('web_rules').setLabel('Alle auf Web reg. & Regeln gelesen?').setPlaceholder('Antworte mit JA oder NEIN').setStyle(TextInputStyle.Short).setRequired(true)),
-            new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('all_discord').setLabel('Alle Spieler auf diesem Discord Server?').setPlaceholder('Antworte mit JA oder NEIN').setStyle(TextInputStyle.Short).setRequired(true))
+            new ActionRowBuilder().addComponents(
+                new TextInputBuilder().setCustomId('team_name').setLabel('Teamname').setStyle(TextInputStyle.Short).setRequired(true)
+            ),
+            new ActionRowBuilder().addComponents(
+                new TextInputBuilder().setCustomId('managers').setLabel('Manager & Co-Manager Discord').setPlaceholder('z.B. @Manager (Co: @CoManager)').setStyle(TextInputStyle.Short).setRequired(true)
+            ),
+            new ActionRowBuilder().addComponents(
+                new TextInputBuilder().setCustomId('players_platform').setLabel('Anzahl Spieler & Plattform').setPlaceholder('z.B. 11 Spieler, PS5 / Crossplay').setStyle(TextInputStyle.Short).setRequired(true)
+            ),
+            new ActionRowBuilder().addComponents(
+                new TextInputBuilder().setCustomId('prev_league').setLabel('Schon mal in einer Liga gespielt?').setPlaceholder('z.B. Ja, in Liga X / Nein, neu').setStyle(TextInputStyle.Short).setRequired(true)
+            ),
+            new ActionRowBuilder().addComponents(
+                new TextInputBuilder().setCustomId('web_discord').setLabel('Alle auf Web reg. & Discord Server?').setPlaceholder('Antworte mit JA oder NEIN').setStyle(TextInputStyle.Short).setRequired(true)
+            )
         );
         return interaction.showModal(modal);
     }
 
+    // 2. FORMULAR ABSCHICKEN & IMMER AN ADMINS SENDEN
     if (interaction.isModalSubmit() && interaction.customId === 'modal_team_reg') {
         await interaction.deferReply({ ephemeral: true });
 
@@ -106,40 +118,31 @@ client.on('interactionCreate', async (interaction) => {
         const teamName = interaction.fields.getTextInputValue('team_name');
         const managers = interaction.fields.getTextInputValue('managers');
         const playersPlatform = interaction.fields.getTextInputValue('players_platform');
-        const webRulesRaw = interaction.fields.getTextInputValue('web_rules').toLowerCase();
-        const allDiscordRaw = interaction.fields.getTextInputValue('all_discord').toLowerCase();
+        const prevLeague = interaction.fields.getTextInputValue('prev_league');
+        const webDiscordRaw = interaction.fields.getTextInputValue('web_discord');
 
+        // Prüfungen für Hinweise
         const playerMatch = playersPlatform.match(/\d+/);
         const playerCount = playerMatch ? parseInt(playerMatch[0]) : 0;
-
-        const rulesReadAndWebReg = (webRulesRaw.includes('ja') || webRulesRaw.includes('yes') || webRulesRaw.includes('j') || webRulesRaw.includes('y'));
-        const allOnDiscord = (allDiscordRaw.includes('ja') || allDiscordRaw.includes('yes') || allDiscordRaw.includes('j') || allDiscordRaw.includes('y'));
         const hasMinPlayers = playerCount >= 7;
-
-        let isPausiert = false;
-        let botResponse = '';
+        const isWebDiscordJa = (webDiscordRaw.toLowerCase().includes('ja') || webDiscordRaw.toLowerCase().includes('yes') || webDiscordRaw.toLowerCase().includes('j'));
 
         const fields = [
             { name: 'Teamname', value: teamName, inline: true },
             { name: 'Manager & Co-Manager', value: managers, inline: true },
             { name: 'Kader & Plattform', value: playersPlatform, inline: true },
-            { name: 'Website-Reg & Regeln gelesen', value: webRulesRaw, inline: true },
-            { name: 'Alle im Discord?', value: allDiscordRaw, inline: true }
+            { name: 'Bisherige Liga-Erfahrung', value: prevLeague, inline: true },
+            { name: 'Web & Discord Registrierung', value: webDiscordRaw, inline: true }
         ];
 
-        if (!rulesReadAndWebReg || !allOnDiscord || !hasMinPlayers) {
-            isPausiert = true;
-            let fehlerBeschreibung = '';
-            if (!hasMinPlayers) fehlerBeschreibung += `• Mindestens 7 Spieler im Kader benötigt (Erkannt: ${playerCount}).\n`;
-            if (!allOnDiscord) fehlerBeschreibung += `• Nicht alle Spieler befinden sich auf dem VGPL Germany Discord Server.\n`;
-            if (!rulesReadAndWebReg) fehlerBeschreibung += `• Spieler sind nicht auf der Website registriert oder Regeln wurden nicht gelesen.\n`;
+        let warningText = '';
+        if (!hasMinPlayers) warningText += `• Mindestens 7 Spieler benötigt (Erkannt: ${playerCount})\n`;
+        if (!isWebDiscordJa) warningText += `• Nicht alle Spieler auf Website/Discord registriert\n`;
 
-            botResponse = `### 🚫 Anmeldung pausiert\nDie Anmeldung kann aktuell nicht weitergeleitet werden.\n\n${fehlerBeschreibung}\n*Bitte lasst zuerst alle Bedingungen erfüllen und bestätigt dies anschließend erneut hier im Chat.*`;
-        } else {
-            botResponse = `### 🏆 VGPL Germany Registration Bot\n**Automatische Prüfung erfolgreich!**\n\nDanke für eure Anmeldung zur VGPL Germany.\n\n**Bitte sende jetzt in diesem Ticket:**\n• 📎 **Dein Teamlogo als Bilddatei (Lade es einfach hier im Chat hoch!)**\n• Kaderliste (optional, aber empfohlen)\n\n**Vorläufige Prüfung:**\n✅ Teamname OK\n✅ Spieleranzahl OK (mind. 7)\n✅ Manager OK\n✅ Website-Registrierung Bestätigt\n✅ Discord-Mitglieder Bestätigt\n✅ Regeln gelesen Bestätigt\n\n**Wartet noch auf:**\n⏳ **Teamlogo im Ticket**`;
-        }
+        const botResponse = `### 🏆 VGPL Germany Registration Bot\n**Anmeldung erfolgreich übermittelt!**\n\nDeine Daten wurden direkt an die Ligaleitung weitergeleitet.\n\nEin Administrator wird sich in Kürze hier in diesem Ticket bei dir melden!`;
 
         try {
+            // Channel Berechtigungen
             const permissionOverwrites = [
                 { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
                 { id: member.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.EmbedLinks] },
@@ -153,6 +156,7 @@ client.on('interactionCreate', async (interaction) => {
                 permissionOverwrites.push({ id: headAdminRole.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ManageChannels] });
             }
 
+            // Ticket Kanal erstellen
             const ticketChannel = await guild.channels.create({
                 name: `teamreg-${member.user.username.toLowerCase()}`,
                 type: ChannelType.GuildText,
@@ -169,9 +173,9 @@ client.on('interactionCreate', async (interaction) => {
                 .setTimestamp();
 
             const aiEmbed = new EmbedBuilder()
-                .setTitle('🤖 System-Antwort')
+                .setTitle('🤖 System-Status')
                 .setDescription(botResponse)
-                .setColor(isPausiert ? '#FF0000' : '#2F3136')
+                .setColor('#00FF00')
                 .setTimestamp();
 
             const closeButton = new ButtonBuilder()
@@ -188,15 +192,55 @@ client.on('interactionCreate', async (interaction) => {
                 components: [row]
             });
 
+            // Speichern
             activeRegistrations.set(ticketChannel.id, {
                 teamName: teamName,
                 managers: managers,
                 kader: playersPlatform,
-                isPausiert: isPausiert,
-                logoUploaded: false,
                 memberId: member.id,
                 fieldsData: fields
             });
+
+            // IMMER AN DEN ADMIN-CHAT SENDEN!
+            const adminChannel = await guild.channels.fetch(CONFIG.ADMIN_CHAT_CHANNEL_ID).catch(() => null);
+            if (adminChannel) {
+                const adminEmbed = new EmbedBuilder()
+                    .setTitle(`🏆 Neue Teambewerbung: ${teamName}`)
+                    .setDescription(`Eingereicht von <@${member.id}> (Kanal: ${ticketChannel})`)
+                    .addFields(fields)
+                    .setColor(warningText ? '#FFA500' : '#00FF00')
+                    .setTimestamp();
+
+                if (warningText) {
+                    adminEmbed.setFooter({ text: `⚠️ Hinweise:\n${warningText}` });
+                }
+
+                const btnAkzeptieren = new ButtonBuilder()
+                    .setCustomId('reg_akzeptieren')
+                    .setLabel('Akzeptieren')
+                    .setStyle(ButtonStyle.Success)
+                    .setEmoji('✅');
+
+                const btnBearbeitung = new ButtonBuilder()
+                    .setCustomId('reg_bearbeitung')
+                    .setLabel('In Bearbeitung')
+                    .setStyle(ButtonStyle.Secondary)
+                    .setEmoji('⏳');
+
+                const btnAblehnen = new ButtonBuilder()
+                    .setCustomId('reg_ablehnen')
+                    .setLabel('Ablehnen')
+                    .setStyle(ButtonStyle.Danger)
+                    .setEmoji('❌');
+
+                const adminRow = new ActionRowBuilder().addComponents(btnAkzeptieren, btnBearbeitung, btnAblehnen);
+
+                await adminChannel.send({
+                    content: `🔔 **Neue Teambewerbung eingegangen!**`,
+                    embeds: [adminEmbed],
+                    components: [adminRow]
+                });
+            }
 
             await interaction.editReply({
                 content: `Dein Bewerbungsticket wurde erstellt: ${ticketChannel}`,
@@ -212,6 +256,7 @@ client.on('interactionCreate', async (interaction) => {
         }
     }
 
+    // 3. ADMIN-BUTTONS
     if (interaction.isButton() && ['reg_akzeptieren', 'reg_bearbeitung', 'reg_ablehnen'].includes(interaction.customId)) {
         await interaction.deferUpdate();
 
@@ -270,6 +315,7 @@ client.on('interactionCreate', async (interaction) => {
         }
     }
 
+    // 4. TICKET SCHLIESSEN
     if (interaction.isButton() && interaction.customId === 'close_ticket') {
         await interaction.reply({ content: '🔒 Dieses Ticket wird in 5 Sekunden gelöscht...' });
         setTimeout(async () => {
@@ -283,85 +329,7 @@ client.on('interactionCreate', async (interaction) => {
     }
 });
 
-client.on('messageCreate', async (message) => {
-    if (message.author.bot) return;
-
-    if (message.channel.parentId === CONFIG.CATEGORY_ID && message.channel.name.startsWith('teamreg-')) {
-        const regData = activeRegistrations.get(message.channel.id);
-
-        if (regData && !regData.isPausiert && !regData.logoUploaded) {
-            const hasImage = message.attachments.some(att => att.contentType && att.contentType.startsWith('image/'));
-
-            if (hasImage) {
-                regData.logoUploaded = true;
-                const imageUrl = message.attachments.first().url;
-
-                const successEmbed = new EmbedBuilder()
-                    .setTitle('✅ Anmeldung vollständig!')
-                    .setDescription(`**Dein Teamlogo wurde erfolgreich erfasst!**\n\nDie Anmeldung ist nun komplett abgeschlossen und wurde an die Ligaleitung zur finalen Prüfung weitergeleitet.\n\n**Zusammenfassung:**\n• Teamname: ${regData.teamName}\n• Manager: ${regData.managers}\n• Mindestens 7 Spieler: Bestätigt\n• Website-Registrierung: Bestätigt\n• Discord-Mitgliedschaft: Bestätigt\n• Regeln bestätigt: Bestätigt\n• Logo im Ticket: Erhalten 🖼\n\nBitte hab etwas Geduld. Ein Admin wird dein Ticket prüfen!`)
-                    .setThumbnail(imageUrl)
-                    .setColor('#00FF00')
-                    .setTimestamp();
-
-                await message.reply({ embeds: [successEmbed] });
-
-                const adminRole = message.guild.roles.cache.find(r => r.name.toLowerCase() === CONFIG.ADMIN_ROLE_NAME.toLowerCase());
-                const headAdminRole = message.guild.roles.cache.find(r => r.name.toLowerCase() === CONFIG.HEAD_ADMIN_ROLE_NAME.toLowerCase());
-
-                let adminAlert = `🔔 **Neue vollständige Team-Registrierung!** `;
-                const mentions = [];
-                if (adminRole) { adminAlert += `${adminRole} `; mentions.push(adminRole.id); }
-                if (headAdminRole) { adminAlert += `${headAdminRole} `; mentions.push(headAdminRole.id); }
-
-                await message.channel.send({
-                    content: adminAlert,
-                    allowedMentions: { roles: mentions }
-                });
-
-                const adminChannel = await message.guild.channels.fetch(CONFIG.ADMIN_CHAT_CHANNEL_ID).catch(() => null);
-                if (adminChannel) {
-                    const adminEmbed = new EmbedBuilder()
-                        .setTitle('🏆 Vollständige Bewerbung erhalten')
-                        .setDescription(`Der User <@${regData.memberId}> hat alle Kriterien erfüllt und das Logo hochgeladen.`)
-                        .addFields(regData.fieldsData)
-                        .setImage(imageUrl)
-                        .setColor('#FFFF00')
-                        .setTimestamp();
-
-                    const btnAkzeptieren = new ButtonBuilder()
-                        .setCustomId('reg_akzeptieren')
-                        .setLabel('Akzeptieren')
-                        .setStyle(ButtonStyle.Success)
-                        .setEmoji('✅');
-
-                    const btnBearbeitung = new ButtonBuilder()
-                        .setCustomId('reg_bearbeitung')
-                        .setLabel('In Bearbeitung')
-                        .setStyle(ButtonStyle.Secondary)
-                        .setEmoji('⏳');
-
-                    const btnAblehnen = new ButtonBuilder()
-                        .setCustomId('reg_ablehnen')
-                        .setLabel('Ablehnen')
-                        .setStyle(ButtonStyle.Danger)
-                        .setEmoji('❌');
-
-                    const adminRow = new ActionRowBuilder().addComponents(btnAkzeptieren, btnBearbeitung, btnAblehnen);
-
-                    await adminChannel.send({
-                        content: `🔔 **Vollständige Teambewerbung zur Freigabe!**`,
-                        embeds: [adminEmbed],
-                        components: [adminRow]
-                    });
-                }
-            }
-        }
-    }
-});
-
 console.log("STARTE DISCORD-LOGIN FÜR ANMELDUNGS-BOT...");
-console.log("Gefundene Token-Länge in Render:", CONFIG.TOKEN.length);
-
 if (!CONFIG.TOKEN) {
     console.error("❌ FEHLER: Kein DISCORD_TOKEN in den Render Environment Variables gefunden!");
 } else {
